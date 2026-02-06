@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Universal Multi-Modal Studio</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        },
+                        dark: {
+                            bg: '#0f1117',
+                            surface: '#1e212b',
+                            border: '#2d3748',
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        /* Markdown Styles */
+        .prose p { margin-bottom: 0.75rem; line-height: 1.6; }
+        .prose pre { background: #1e1e1e; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; color: #e0e0e0; margin: 1rem 0; }
+        .prose code { font-family: 'JetBrains Mono', monospace; font-size: 0.9em; background: rgba(0,0,0,0.1); padding: 0.2rem 0.4rem; border-radius: 0.25rem; }
+        .dark .prose code { background: rgba(255,255,255,0.1); }
+        .prose img { border-radius: 0.5rem; max-width: 100%; margin: 1rem 0; }
+        
+        /* Utilities */
+        .typing-dot { animation: typing 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+        /* Mobile Fixes */
+        body { height: 100vh; height: 100dvh; overflow: hidden; }
+        #app-container { height: 100%; display: flex; flex-direction: column; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-dark-bg dark:text-gray-100 transition-colors duration-200">
+
+    <div id="initial-loader" class="fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-dark-bg">
+        <div class="flex space-x-2">
+            <div class="w-4 h-4 bg-brand-500 rounded-full animate-bounce"></div>
+            <div class="w-4 h-4 bg-brand-500 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+            <div class="w-4 h-4 bg-brand-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+        </div>
+    </div>
+
+    <div id="app-container" class="opacity-0 transition-opacity duration-500">
+        
+        <header class="h-14 border-b border-gray-200 dark:border-dark-border flex items-center justify-between px-4 bg-white dark:bg-dark-surface z-20">
+            <div class="flex items-center space-x-3">
+                <button id="sidebar-toggle" class="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 md:hidden">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="font-semibold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-brand-500 to-purple-600">
+                    Aether Studio
+                </div>
+            </div>
+            
+            <div class="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 text-xs font-medium">
+                <button onclick="app.setMode('chat')" id="mode-chat" class="px-3 py-1.5 rounded-md transition-all shadow-sm bg-white dark:bg-gray-600 text-brand-600 dark:text-white">
+                    <i class="fas fa-comment-alt mr-1"></i> Chat
+                </button>
+                <button onclick="app.setMode('image')" id="mode-image" class="px-3 py-1.5 rounded-md transition-all text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                    <i class="fas fa-image mr-1"></i> Image
+                </button>
+                <button onclick="app.setMode('video')" id="mode-video" class="px-3 py-1.5 rounded-md transition-all text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                    <i class="fas fa-video mr-1"></i> Video
+                </button>
+            </div>
+
+            <button onclick="app.toggleSettings()" class="p-2 text-gray-500 hover:text-brand-600 transition-colors">
+                <i class="fas fa-cog"></i>
+            </button>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden relative">
+            
+            <aside id="sidebar" class="absolute md:relative w-64 h-full bg-white dark:bg-dark-surface border-r border-gray-200 dark:border-dark-border transform -translate-x-full md:translate-x-0 transition-transform duration-300 z-30 flex flex-col">
+                <div class="p-4">
+                    <button onclick="app.newChat()" class="w-full py-2 px-4 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg flex items-center space-x-2 transition-colors text-sm font-medium">
+                        <i class="fas fa-plus text-brand-500"></i>
+                        <span>New Session</span>
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto px-4 pb-4 space-y-2" id="history-list">
+                    </div>
+                <div class="p-4 border-t border-gray-200 dark:border-dark-border">
+                    <button onclick="app.toggleTheme()" class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                        <i class="fas fa-moon dark:hidden"></i>
+                        <i class="fas fa-sun hidden dark:inline"></i>
+                        <span id="theme-text">Dark Mode</span>
+                    </button>
+                </div>
+            </aside>
+
+            <div id="sidebar-overlay" onclick="app.toggleSidebar()" class="absolute inset-0 bg-black/50 z-20 hidden md:hidden glass"></div>
+
+            <main class="flex-1 flex flex-col relative bg-white dark:bg-dark-bg">
+                
+                <div id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 pb-32 scroll-smooth">
+                    <div class="flex flex-col items-center justify-center h-full text-center space-y-4 opacity-50" id="empty-state">
+                        <div class="w-16 h-16 bg-gradient-to-br from-brand-500 to-purple-600 rounded-2xl flex items-center justify-center text-white text-2xl shadow-lg">
+                            <i class="fas fa-sparkles"></i>
+                        </div>
+                        <h2 class="text-xl font-semibold">How can I help you create today?</h2>
+                        <p class="text-sm max-w-md">Select a mode above to switch between generic Chat, Image Generation, or Video Synthesis.</p>
+                    </div>
+                </div>
+
+                <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-white via-white to-transparent dark:from-dark-bg dark:via-dark-bg pt-10 pb-4 px-4">
+                    <div class="max-w-3xl mx-auto bg-gray-100 dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-2xl shadow-lg relative transition-all duration-300" id="input-box-container">
+                        
+                        <div id="media-preview" class="hidden px-4 pt-3 flex gap-3 overflow-x-auto"></div>
+
+                        <div id="video-controls" class="hidden px-4 pt-3 flex gap-2 text-xs border-b border-gray-200 dark:border-gray-700 pb-2 mb-2">
+                            <label class="cursor-pointer flex items-center space-x-1 hover:text-brand-500 transition-colors">
+                                <i class="fas fa-step-backward"></i>
+                                <span>Start Frame</span>
+                                <input type="file" class="hidden" accept="image/*" onchange="app.handleFileSelect(event, 'start_frame')">
+                            </label>
+                            <span class="text-gray-300">|</span>
+                            <label class="cursor-pointer flex items-center space-x-1 hover:text-brand-500 transition-colors">
+                                <span>End Frame</span>
+                                <i class="fas fa-step-forward"></i>
+                                <input type="file" class="hidden" accept="image/*" onchange="app.handleFileSelect(event, 'end_frame')">
+                            </label>
+                        </div>
+
+                        <div class="flex items-end p-3">
+                            <button class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors mr-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700" onclick="document.getElementById('generic-upload').click()" title="Add Attachment">
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                            <input type="file" id="generic-upload" class="hidden" accept="image/*" onchange="app.handleFileSelect(event, 'generic')">
+
+                            <textarea id="user-input" rows="1" class="flex-1 bg-transparent border-0 focus:ring-0 resize-none py-2 px-2 max-h-32 text-gray-900 dark:text-gray-100 placeholder-gray-500" placeholder="Type a prompt..."></textarea>
+                            
+                            <button onclick="app.handleSubmit()" id="send-btn" class="p-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl shadow-md transition-transform transform active:scale-95 ml-2">
+                                <i class="fas fa-arrow-up"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-center text-xs text-gray-400 mt-2">
+                        Universal API Handler • Local Storage Only
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="app.toggleSettings()"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white dark:bg-dark-surface shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-full" id="settings-panel">
+            <div class="p-6 border-b border-gray-200 dark:border-dark-border flex justify-between items-center">
+                <h2 class="text-xl font-bold">Studio Configuration</h2>
+                <button onclick="app.toggleSettings()" class="text-gray-500 hover:text-red-500"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6 space-y-8">
+                
+                <div>
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3">Universal API Key</h3>
+                    <input type="password" id="api-key" placeholder="sk-..." class="w-full bg-gray-100 dark:bg-dark-bg border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-2 focus:ring-2 focus:ring-brand-500 outline-none transition-all">
+                    <p class="text-xs text-gray-400 mt-2">Stored locally in your browser. Compatible with OpenRouter, OpenAI, etc.</p>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3">Model Endpoints</h3>
+                    
+                    <div class="space-y-4">
+                        <div class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-dark-bg">
+                            <label class="block text-xs font-bold mb-1">Text/Chat Model ID</label>
+                            <input type="text" id="model-chat-id" value="gpt-4-turbo" class="w-full bg-transparent border-b border-gray-300 dark:border-gray-600 py-1 text-sm focus:border-brand-500 outline-none">
+                        </div>
+
+                        <div class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-dark-bg">
+                            <label class="block text-xs font-bold mb-1">Image Model ID</label>
+                            <input type="text" id="model-image-id" value="dall-e-3" class="w-full bg-transparent border-b border-gray-300 dark:border-gray-600 py-1 text-sm focus:border-brand-500 outline-none">
+                            <div class="mt-2 text-xs flex gap-2">
+                                <span class="text-gray-500">Endpoint:</span>
+                                <select id="endpoint-image" class="bg-transparent font-mono text-brand-600">
+                                    <option value="/v1/images/generations">OpenAI Standard</option>
+                                    <option value="/v1/chat/completions">Chat Prompt</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-dark-bg">
+                            <label class="block text-xs font-bold mb-1">Video Model ID</label>
+                            <input type="text" id="model-video-id" value="luma-dream-machine" class="w-full bg-transparent border-b border-gray-300 dark:border-gray-600 py-1 text-sm focus:border-brand-500 outline-none">
+                            <label class="block text-xs font-bold mt-2 mb-1">Custom Endpoint URL</label>
+                            <input type="text" id="endpoint-video-url" placeholder="https://api.provider.com/generate" class="w-full bg-transparent border-b border-gray-300 dark:border-gray-600 py-1 text-sm font-mono focus:border-brand-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-3">System Prompt</h3>
+                    <textarea id="system-prompt" rows="4" class="w-full bg-gray-100 dark:bg-dark-bg border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none">You are a helpful, creative AI assistant.</textarea>
+                </div>
+
+                <div class="pt-4">
+                    <button onclick="app.saveSettings()" class="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-lg shadow-lg transition-transform active:scale-95">Save Configuration</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * CORE ARCHITECTURE
+         * 1. State Management (LocalStorage)
+         * 2. UI Renderer
+         * 3. API Handler (Universal/Switchable)
+         * 4. Event Controller
+         */
+
+        class App {
+            constructor() {
+                this.state = {
+                    darkMode: localStorage.getItem('theme') === 'dark',
+                    mode: 'chat', // chat, image, video
+                    apiKey: localStorage.getItem('apiKey') || '',
+                    models: JSON.parse(localStorage.getItem('models')) || {
+                        chat: 'gpt-4o',
+                        image: 'dall-e-3',
+                        video: 'luma-dream-machine'
+                    },
+                    endpoints: JSON.parse(localStorage.getItem('endpoints')) || {
+                        image: '/v1/images/generations',
+                        videoUrl: ''
+                    },
+                    systemPrompt: localStorage.getItem('systemPrompt') || 'You are a helpful assistant.',
+                    history: JSON.parse(localStorage.getItem('history')) || [],
+                    currentSessionId: null,
+                    attachments: {
+                        generic: null,
+                        start_frame: null,
+                        end_frame: null
+                    }
+                };
+
+                this.init();
+            }
+
+            init() {
+                // UI Init
+                this.applyTheme();
+                this.renderHistoryList();
+                document.getElementById('initial-loader').remove();
+                document.getElementById('app-container').classList.remove('opacity-0');
+                
+                // Load Settings values
+                document.getElementById('api-key').value = this.state.apiKey;
+                document.getElementById('model-chat-id').value = this.state.models.chat;
+                document.getElementById('model-image-id').value = this.state.models.image;
+                document.getElementById('model-video-id').value = this.state.models.video;
+                document.getElementById('endpoint-image').value = this.state.endpoints.image;
+                document.getElementById('endpoint-video-url').value = this.state.endpoints.videoUrl;
+                document.getElementById('system-prompt').value = this.state.systemPrompt;
+
+                // Auto-resize textarea
+                const tx = document.getElementById('user-input');
+                tx.setAttribute('style', 'height:' + (tx.scrollHeight) + 'px;overflow-y:hidden;');
+                tx.addEventListener("input", OnInput, false);
+                function OnInput() {
+                    this.style.height = 'auto';
+                    this.style.height = (this.scrollHeight) + 'px';
+                }
+
+                this.setMode('chat');
+            }
+
+            // --- THEME & UI ---
+
+            toggleTheme() {
+                this.state.darkMode = !this.state.darkMode;
+                localStorage.setItem('theme', this.state.darkMode ? 'dark' : 'light');
+                this.applyTheme();
+            }
+
+            applyTheme() {
+                const html = document.querySelector('html');
+                const themeText = document.getElementById('theme-text');
+                if (this.state.darkMode) {
+                    html.classList.add('dark');
+                    themeText.innerText = 'Light Mode';
+                } else {
+                    html.classList.remove('dark');
+                    themeText.innerText = 'Dark Mode';
+                }
+            }
+
+            toggleSidebar() {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebar-overlay');
+                const isClosed = sidebar.classList.contains('-translate-x-full');
+                
+                if (isClosed) {
+                    sidebar.classList.remove('-translate-x-full');
+                    overlay.classList.remove('hidden');
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    overlay.classList.add('hidden');
+                }
+            }
+
+            toggleSettings() {
+                const modal = document.getElementById('settings-modal');
+                const panel = document.getElementById('settings-panel');
+                
+                if (modal.classList.contains('hidden')) {
+                    modal.classList.remove('hidden');
+                    setTimeout(() => panel.classList.remove('translate-x-full'), 10);
+                } else {
+                    panel.classList.add('translate-x-full');
+                    setTimeout(() => modal.classList.add('hidden'), 300);
+                }
+            }
+
+            setMode(mode) {
+                this.state.mode = mode;
+                
+                // Update Tabs
+                ['chat', 'image', 'video'].forEach(m => {
+                    const btn = document.getElementById(`mode-${m}`);
+                    if (m === mode) {
+                        btn.className = "px-3 py-1.5 rounded-md transition-all shadow-sm bg-white dark:bg-gray-600 text-brand-600 dark:text-white";
+                    } else {
+                        btn.className = "px-3 py-1.5 rounded-md transition-all text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white";
+                    }
+                });
+
+                // Update UI Controls
+                const videoControls = document.getElementById('video-controls');
+                if (mode === 'video') {
+                    videoControls.classList.remove('hidden');
+                } else {
+                    videoControls.classList.add('hidden');
+                }
+
+                // Placeholder update
+                const ph = {
+                    'chat': 'Ask anything...',
+                    'image': 'Describe an image to generate...',
+                    'video': 'Describe a video scene...'
+                };
+                document.getElementById('user-input').placeholder = ph[mode];
+            }
+
+            // --- DATA & FILE HANDLING ---
+
+            handleFileSelect(event, type) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const base64 = e.target.result;
+                    this.state.attachments[type] = base64;
+                    this.renderAttachments();
+                };
+                reader.readAsDataURL(file);
+                // Reset input
+                event.target.value = '';
+            }
+
+            renderAttachments() {
+                const container = document.getElementById('media-preview');
+                container.innerHTML = '';
+                let hasItems = false;
+
+                Object.keys(this.state.attachments).forEach(key => {
+                    const data = this.state.attachments[key];
+                    if (data) {
+                        hasItems = true;
+                        const wrapper = document.createElement('div');
+                        wrapper.className = "relative flex-shrink-0 group";
+                        
+                        let label = key === 'generic' ? '' : `<span class='absolute bottom-0 left-0 right-0 bg-black/70 text-white text-[10px] px-1 text-center'>${key.replace('_', ' ').toUpperCase()}</span>`;
+
+                        wrapper.innerHTML = `
+                            <img src="${data}" class="h-16 w-16 object-cover rounded-md border border-gray-300 dark:border-gray-600">
+                            <button onclick="app.removeAttachment('${key}')" class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">×</button>
+                            ${label}
+                        `;
+                        container.appendChild(wrapper);
+                    }
+                });
+
+                if (hasItems) {
+                    container.classList.remove('hidden');
+                } else {
+                    container.classList.add('hidden');
+                }
+            }
+
+            removeAttachment(key) {
+                this.state.attachments[key] = null;
+                this.renderAttachments();
+            }
+
+            // --- CHAT LOGIC ---
+
+            newChat() {
+                this.state.currentSessionId = Date.now().toString();
+                this.renderChatWindow();
+                // Close sidebar on mobile
+                if (window.innerWidth < 768) {
+                    const sidebar = document.getElementById('sidebar');
+                    if (!sidebar.classList.contains('-translate-x-full')) this.toggleSidebar();
+                }
+            }
+
+            saveSettings() {
+                this.state.apiKey = document.getElementById('api-key').value;
+                this.state.models.chat = document.getElementById('model-chat-id').value;
+                this.state.models.image = document.getElementById('model-image-id').value;
+                this.state.models.video = document.getElementById('model-video-id').value;
+                this.state.endpoints.image = document.getElementById('endpoint-image').value;
+                this.state.endpoints.videoUrl = document.getElementById('endpoint-video-url').value;
+                this.state.systemPrompt = document.getElementById('system-prompt').value;
+
+                localStorage.setItem('apiKey', this.state.apiKey);
+                localStorage.setItem('models', JSON.stringify(this.state.models));
+                localStorage.setItem('endpoints', JSON.stringify(this.state.endpoints));
+                localStorage.setItem('systemPrompt', this.state.systemPrompt);
+
+                this.toggleSettings();
+                // alert('Settings Saved'); 
+            }
+
+            getCurrentSession() {
+                if (!this.state.currentSessionId) this.newChat();
+                let session = this.state.history.find(h => h.id === this.state.currentSessionId);
+                if (!session) {
+                    session = { id: this.state.currentSessionId, title: 'New Conversation', messages: [] };
+                    this.state.history.unshift(session);
+                }
+                return session;
+            }
+
+            saveHistory() {
+                localStorage.setItem('history', JSON.stringify(this.state.history));
+                this.renderHistoryList();
+            }
+
+            renderHistoryList() {
+                const list = document.getElementById('history-list');
+                list.innerHTML = '';
+                this.state.history.forEach(h => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full text-left py-2 px-3 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 text-sm truncate transition-colors text-gray-700 dark:text-gray-300";
+                    btn.innerText = h.title || 'Untitled';
+                    btn.onclick = () => {
+                        this.state.currentSessionId = h.id;
+                        this.renderChatWindow();
+                        if (window.innerWidth < 768) this.toggleSidebar();
+                    };
+                    list.appendChild(btn);
+                });
+            }
+
+            renderChatWindow() {
+                const container = document.getElementById('chat-container');
+                container.innerHTML = '';
+                const session = this.getCurrentSession();
+
+                if (session.messages.length === 0) {
+                    document.getElementById('empty-state').classList.remove('hidden');
+                    return;
+                }
+                document.getElementById('empty-state').classList.add('hidden');
+
+                session.messages.forEach(msg => {
+                    this.appendMessageToDOM(msg);
+                });
+                
+                // Scroll to bottom
+                container.scrollTop = container.scrollHeight;
+            }
+
+            appendMessageToDOM(msg) {
+                const container = document.getElementById('chat-container');
+                const div = document.createElement('div');
+                div.className = `flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-slide-up`;
+                
+                let contentHtml = '';
+                
+                // Content Rendering
+                if (msg.type === 'text' || !msg.type) {
+                    contentHtml = marked.parse(msg.content);
+                } else if (msg.type === 'image_url') {
+                    contentHtml = `<img src="${msg.content}" class="rounded-lg max-h-96 shadow-md" alt="Generated Image">`;
+                } else if (msg.type === 'video_url') {
+                    contentHtml = `<video controls src="${msg.content}" class="rounded-lg max-h-96 shadow-md w-full"></video>`;
+                }
+
+                // Attachments in User Message
+                let attachmentsHtml = '';
+                if (msg.attachments && msg.attachments.length > 0) {
+                    attachmentsHtml = `<div class="flex gap-2 mb-2 flex-wrap justify-end">
+                        ${msg.attachments.map(src => `<img src="${src}" class="w-16 h-16 object-cover rounded border border-white/20">`).join('')}
+                    </div>`;
+                }
+
+                const bubbleClass = msg.role === 'user' 
+                    ? 'bg-brand-600 text-white rounded-2xl rounded-tr-sm' 
+                    : 'bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-900 dark:text-gray-100 rounded-2xl rounded-tl-sm';
+
+                div.innerHTML = `
+                    <div class="max-w-[85%] md:max-w-[70%] ${bubbleClass} px-5 py-3 shadow-sm prose dark:prose-invert">
+                        ${attachmentsHtml}
+                        <div class="${msg.role === 'user' ? 'text-white' : ''}">${contentHtml}</div>
+                    </div>
+                `;
+                
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+            }
+
+            // --- API SUBMISSION ---
+
+            async handleSubmit() {
+                const inputEl = document.getElementById('user-input');
+                const text = inputEl.value.trim();
+                
+                if (!text && !this.state.attachments.generic) return;
+                if (!this.state.apiKey) {
+                    this.toggleSettings();
+                    alert("Please enter an API Key first.");
+                    return;
+                }
+
+                const currentMode = this.state.mode;
+                
+                // 1. Prepare User Message
+                const userMsg = {
+                    role: 'user',
+                    content: text,
+                    timestamp: Date.now(),
+                    attachments: []
+                };
+
+                // Add Attachments (visual only for history, actual payload handled below)
+                if (this.state.attachments.generic) userMsg.attachments.push(this.state.attachments.generic);
+                if (this.state.attachments.start_frame) userMsg.attachments.push(this.state.attachments.start_frame);
+
+                // Add to Session
+                const session = this.getCurrentSession();
+                if (session.messages.length === 0 && text) session.title = text.substring(0, 30) + '...';
+                session.messages.push(userMsg);
+                
+                this.saveHistory();
+                this.appendMessageToDOM(userMsg);
+                
+                // Clear Input
+                inputEl.value = '';
+                this.state.attachments = { generic: null, start_frame: null, end_frame: null };
+                this.renderAttachments();
+                inputEl.style.height = 'auto';
+
+                // 2. Add Loading Indicator
+                this.addLoader();
+
+                // 3. API Call Router
+                try {
+                    let response;
+                    
+                    if (currentMode === 'image') {
+                        response = await this.callImageAPI(text);
+                        this.handleAIResponse({ role: 'assistant', type: 'image_url', content: response });
+                    } 
+                    else if (currentMode === 'video') {
+                        response = await this.callVideoAPI(text, userMsg.attachments);
+                        // Assuming video API returns a URL. If it returns text (error), handle it.
+                        const type = response.startsWith('http') ? 'video_url' : 'text';
+                        this.handleAIResponse({ role: 'assistant', type: type, content: response });
+                    } 
+                    else {
+                        // CHAT
+                        response = await this.callChatAPI(session.messages);
+                        this.handleAIResponse({ role: 'assistant', type: 'text', content: response });
+                    }
+
+                } catch (error) {
+                    this.removeLoader();
+                    this.handleAIResponse({ role: 'assistant', content: `**Error:** ${error.message}` });
+                }
+            }
+
+            addLoader() {
+                const container = document.getElementById('chat-container');
+                const div = document.createElement('div');
+                div.id = 'ai-loader';
+                div.className = 'flex w-full justify-start animate-fade-in';
+                div.innerHTML = `
+                    <div class="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border px-4 py-3 rounded-2xl rounded-tl-sm shadow-sm flex items-center space-x-1">
+                        <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                        <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                        <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    </div>
+                `;
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+            }
+
+            removeLoader() {
+                const loader = document.getElementById('ai-loader');
+                if (loader) loader.remove();
+            }
+
+            handleAIResponse(msg) {
+                this.removeLoader();
+                const session = this.getCurrentSession();
+                session.messages.push(msg);
+                this.saveHistory();
+                this.appendMessageToDOM(msg);
+            }
+
+            // --- SPECIFIC API CALLS ---
+
+            async callChatAPI(messages) {
+                // Filter messages for API (remove generic attachments, format vision if needed)
+                const apiMessages = messages.map(m => {
+                    // Simple text handling for now. 
+                    // Vision implementation would require structured content array for OpenAI
+                    if (m.attachments && m.attachments.length > 0) {
+                        return {
+                            role: m.role,
+                            content: [
+                                { type: "text", text: m.content },
+                                { type: "image_url", image_url: { url: m.attachments[0] } }
+                            ]
+                        };
+                    }
+                    return { role: m.role, content: m.content };
+                });
+
+                // Add System Prompt
+                apiMessages.unshift({ role: 'system', content: this.state.systemPrompt });
+
+                const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${this.state.apiKey}`,
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': window.location.href, // OpenRouter Requirement
+                        'X-Title': 'Aether Studio'
+                    },
+                    body: JSON.stringify({
+                        model: this.state.models.chat,
+                        messages: apiMessages
+                    })
+                });
+
+                const data = await res.json();
+                if (data.error) throw new Error(data.error.message);
+                return data.choices[0].message.content;
+            }
+
+            async callImageAPI(prompt) {
+                const endpoint = this.state.endpoints.image;
+                const isChatBased = endpoint.includes('chat/completions');
+
+                // If user selected a chat-based image generator (like Flux via OpenRouter)
+                // We send a chat message asking for an image URL or wait for the model to generate one.
+                // BUT, to follow strict Text-to-Image UI pattern, we default to DALL-E 3 format:
+                
+                const url = isChatBased ? endpoint : 'https://api.openai.com/v1/images/generations';
+                
+                // Determine Base URL (OpenAI vs OpenRouter vs Proxy)
+                // Simplified: If user puts full URL in settings, use it. If not, assume OpenAI standard.
+                const fetchUrl = endpoint.startsWith('http') ? endpoint : `https://api.openai.com${endpoint}`;
+
+                // PAYLOAD
+                const payload = {
+                    model: this.state.models.image,
+                    prompt: prompt,
+                    n: 1,
+                    size: "1024x1024"
+                };
+
+                const res = await fetch(fetchUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${this.state.apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                if (data.error) throw new Error(data.error.message);
+                return data.data[0].url; 
+            }
+
+            async callVideoAPI(prompt, attachments) {
+                // Video APIs are highly fragmented (Runway, Luma, Kling, Haiper).
+                // There is no standard. 
+                // We will implement a generic POST payload that sends 'prompt' and 'image_url' (if exists).
+                
+                const endpoint = this.state.endpoints.videoUrl;
+                if (!endpoint) throw new Error("Please configure a Custom Video Endpoint URL in settings.");
+
+                const payload = {
+                    model: this.state.models.video,
+                    prompt: prompt
+                };
+
+                // Add attachments if specific Video APIs need them (Generic logic)
+                if (this.state.attachments.start_frame) payload.image_start = this.state.attachments.start_frame;
+                if (this.state.attachments.end_frame) payload.image_end = this.state.attachments.end_frame;
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${this.state.apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                // NOTE: Real video APIs usually return a task ID, then you poll.
+                // To keep this "Zero Build" file simple, we assume the endpoint 
+                // either waits (rare) or returns a fast preview URL, 
+                // or returns a JSON with 'url', 'output', 'video', etc.
+                
+                const data = await res.json();
+                if (data.error) throw new Error(data.error.message);
+
+                // Try to find the video URL in common response fields
+                const videoUrl = data.url || data.output || data.video || (data.data && data.data[0].url);
+                
+                if (videoUrl) return videoUrl;
+                return "Video generation started. (Check your provider dashboard - polling not implemented in this lightweight client). Response: " + JSON.stringify(data);
+            }
+        }
+
+        // Initialize App
+        const app = new App();
+
+    </script>
+</body>
+</html>
